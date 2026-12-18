@@ -31,6 +31,8 @@ mod opener;
 mod print;
 mod process_identity;
 mod profile_root;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod x11_scale;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -513,6 +515,10 @@ fn main() -> eframe::Result<()> {
     }
     // Then the Launcher protocol and the version query (see `prepare_launch`).
     let Some(arguments) = prepare_launch() else { return Ok(()) };
+    // Apply before logging and session setup; a successful re-exec must not repeat side effects.
+    // After the sandbox helper and the version query, which must neither query X nor re-exec.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    x11_scale::apply();
     // A nightly profile owns its control tokens as well, so even a nightly build that is asked
     // for a control server can never write the stable app's token file.
     if let Some(root) = launch_profile::current().root() {
